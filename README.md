@@ -1,8 +1,9 @@
 # Bird Buddy for Mac (unofficial)
 
 A native macOS SwiftUI app to view your Bird Buddy smart feeder, like the
-iPhone app: feeder status, the postcard feed with species identification,
-collecting visits, and your species collections with photos and video.
+iPhone app: live streaming, feeder status, the postcard feed with species
+identification, collecting visits, your species collections with photos
+and video, and new-visitor notifications.
 
 Bird Buddy has no official Mac or web app, so this uses the same
 undocumented GraphQL API as the phone app. It is unofficial and not
@@ -50,6 +51,19 @@ package also builds for Intel Macs).
   visit to your collections. Collected postcards and other activity
   (unlocks, mystery visitors, likes, invitations) show as cards too.
   "Load older" pages back through history.
+- **Live** — watch your feeder's camera live (HLS). Waking the feeder
+  can take up to a minute. Bird Buddy allows **one live session per
+  account**, so close the phone app if the stream won't start; the feeder
+  **doesn't record postcards while streaming**, and streaming uses
+  battery, so it **stops automatically after 5 minutes** (countdown shown
+  on the video). Leaving the Live tab, signing out, or quitting also
+  stops the stream.
+- **New-visitor notifications** — a macOS notification (with the bird's
+  photo when available) when a new postcard arrives while the app is
+  running. Toggle with the bell in the toolbar or in the menu-bar
+  popover; macOS asks permission the first time. Postcards already in
+  the feed at launch don't notify — only new arrivals during the
+  5-minute polling.
 - **Collections** — grid of species with cover photo, visit count, and
   last-seen date (mystery visitors included); click one for its full
   photo/video grid.
@@ -74,8 +88,10 @@ package also builds for Intel Macs).
 
 ## Limitations
 
-- **No live streaming yet** — that's a possible phase two (it uses WebRTC
-  and Bird Buddy allows one live session per account).
+- **Live streaming is one session per account** and the feeder doesn't
+  record postcards while streaming; sessions auto-stop after 5 minutes
+  to save battery. A feeder that's asleep, offline, or updating firmware
+  can't stream until it wakes up.
 - Unofficial, undocumented API: it can change or break without notice.
 - Media URLs from Bird Buddy are signed and expire after about a day;
   if old photos stop loading, hit refresh.
@@ -85,12 +101,15 @@ package also builds for Intel Macs).
 ## How it works / attribution
 
 Swift Package, no third-party dependencies: SwiftUI + AVKit + URLSession +
-Keychain (Security framework). The GraphQL documents in
-`Sources/BirdBuddyMac/Queries.swift` and the auth flow (emailSignIn,
+UserNotifications + Keychain (Security framework). The GraphQL documents
+in `Sources/BirdBuddyMac/Queries.swift` and the auth flow (emailSignIn,
 refresh-token exchange, retry once on `AUTH_TOKEN_EXPIRED_ERROR`) are
 copied/adapted from **pybirdbuddy** by Joe Hansche
 (https://github.com/jhansche/pybirdbuddy), released under the MIT No
-Attribution license (MIT-0). Thanks to that project for mapping the API.
+Attribution license (MIT-0). The livestream ("watching" session) protocol
+and its GraphQL documents are from **birdbuddy-livestream** by barloew
+(https://github.com/barloew/birdbuddy-livestream), released under the MIT
+license. Thanks to both projects for mapping the API.
 
 ## Troubleshooting
 
@@ -104,3 +123,8 @@ Attribution license (MIT-0). Thanks to that project for mapping the API.
   Open Anyway, or run `xattr -dr com.apple.quarantine BirdBuddyMac` in
   Terminal.
 - **Session expired** — sign in again; the Keychain token is replaced.
+- **Live stream won't start** — close the Bird Buddy phone app completely
+  (one live session per account), check the feeder's Wi-Fi signal on the
+  Feeder tab, and try again. A sleeping feeder can't stream.
+- **No notifications** — check the bell toggle in the toolbar, and macOS
+  System Settings → Notifications → Bird Buddy.

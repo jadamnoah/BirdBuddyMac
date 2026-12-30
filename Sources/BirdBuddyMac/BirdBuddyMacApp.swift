@@ -68,6 +68,12 @@ struct MenuBarView: View {
                 Text("No feeder found.").foregroundStyle(.secondary)
             }
             Divider()
+            Toggle("New-visitor notifications", isOn: Binding(
+                get: { state.notificationsEnabled },
+                set: { state.setNotificationsEnabled($0) }
+            ))
+            .toggleStyle(.switch)
+            .controlSize(.small)
             HStack {
                 Button("Open Bird Buddy") {
                     openWindow(id: "main")

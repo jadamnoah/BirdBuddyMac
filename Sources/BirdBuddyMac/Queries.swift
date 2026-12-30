@@ -2,6 +2,8 @@ import Foundation
 
 /// GraphQL documents copied verbatim from pybirdbuddy (MIT-0),
 /// https://github.com/jhansche/pybirdbuddy — see README attribution.
+/// The watching* livestream documents are from barloew/birdbuddy-livestream
+/// (MIT), https://github.com/barloew/birdbuddy-livestream.
 /// (Multiline literals are flush-left so the query text is byte-exact.)
 enum Queries {
 static let signIn = """
@@ -871,6 +873,162 @@ fragment CollectedPostcardFields on FeedItemCollectedPostcard {
       contentUrl(size: ORIGINAL)
       __typename
     }
+  }
+}
+"""
+
+static let watchingStart = """
+mutation watchingStart($startWatchingInput: StartWatchingInput!) {
+  watchingStartV2(startWatchingInput: $startWatchingInput) {
+    ... on WatchingActiveResult {
+      watching { streamUrl ...WatchingFields __typename }
+      __typename
+    }
+    ... on WatchingStartInProgressResult {
+      watching { streamUrl ...WatchingFields __typename }
+      __typename
+    }
+    ... on WatchingFailedResult {
+      failedReason
+      watching { ...WatchingFields __typename }
+      __typename
+    }
+    __typename
+  }
+}
+
+fragment WatchingFields on Watching {
+  id
+  state
+  feeder {
+    ...FeederFields
+    __typename
+  }
+  __typename
+}
+
+fragment FeederFields on Feeder {
+  id
+  name
+  state
+  version
+  ... on FeederForPrivate {
+    supportsWebRTC
+    supportsLivestreamSnapshot
+    __typename
+  }
+  __typename
+}
+"""
+
+static let watchingStartCheck = """
+mutation watchingStartCheck($startWatchingInput: StartWatchingInput!) {
+  watchingStartCheck(startWatchingInput: $startWatchingInput) {
+    ... on WatchingActiveResult {
+      watching { streamUrl ...WatchingFields __typename }
+      __typename
+    }
+    ... on WatchingStartInProgressResult {
+      watching { streamUrl ...WatchingFields __typename }
+      __typename
+    }
+    ... on WatchingFailedResult {
+      failedReason
+      watching { ...WatchingFields __typename }
+      __typename
+    }
+    __typename
+  }
+}
+
+fragment WatchingFields on Watching {
+  id
+  state
+  feeder {
+    ...FeederFields
+    __typename
+  }
+  __typename
+}
+
+fragment FeederFields on Feeder {
+  id
+  name
+  state
+  version
+  ... on FeederForPrivate {
+    supportsWebRTC
+    supportsLivestreamSnapshot
+    __typename
+  }
+  __typename
+}
+"""
+
+static let watchingKeep = """
+mutation watchingActiveKeep {
+  watchingActiveKeep { ...WatchingFields __typename }
+}
+
+fragment WatchingFields on Watching {
+  id
+  state
+  feeder {
+    ...FeederFields
+    __typename
+  }
+  __typename
+}
+
+fragment FeederFields on Feeder {
+  id
+  name
+  state
+  version
+  ... on FeederForPrivate {
+    supportsWebRTC
+    supportsLivestreamSnapshot
+    __typename
+  }
+  __typename
+}
+"""
+
+static let watchingStop = """
+mutation watchingActiveStop {
+  watchingActiveStop { ...WatchingFields imageUrls __typename }
+}
+
+fragment WatchingFields on Watching {
+  id
+  state
+  feeder {
+    ...FeederFields
+    __typename
+  }
+  __typename
+}
+
+fragment FeederFields on Feeder {
+  id
+  name
+  state
+  version
+  ... on FeederForPrivate {
+    supportsWebRTC
+    supportsLivestreamSnapshot
+    __typename
+  }
+  __typename
+}
+"""
+
+static let watchingCooldown = """
+mutation watchingCooldown {
+  watchingCooldown {
+    ... on Success { success }
+    ... on Problem { items { field kind __typename } }
+    __typename
   }
 }
 """

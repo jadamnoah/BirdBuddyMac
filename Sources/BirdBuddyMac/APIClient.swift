@@ -284,6 +284,57 @@ actor BirdBuddyAPI {
         return collected
     }
 
+    // MARK: - Livestream (watching session)
+
+    private struct WatchingStartData: Decodable { var watchingStartV2: WatchingResult }
+    private struct WatchingCheckData: Decodable { var watchingStartCheck: WatchingResult }
+    private struct WatchingKeepData: Decodable { var watchingActiveKeep: WatchingSession? }
+    private struct WatchingStopData: Decodable { var watchingActiveStop: WatchingSession? }
+    private struct WatchingCooldownData: Decodable {
+        var watchingCooldown: Result
+        struct Result: Decodable {
+            var typename: String?
+            var success: Bool?
+            enum CodingKeys: String, CodingKey {
+                case success
+                case typename = "__typename"
+            }
+        }
+    }
+
+    /// Start a livestream session for a feeder. One session per account.
+    func watchingStart(feederId: String) async throws -> WatchingResult {
+        let data: WatchingStartData = try await execute(
+            query: Queries.watchingStart,
+            variables: ["startWatchingInput": .object(["feederId": .string(feederId)])])
+        return data.watchingStartV2
+    }
+
+    /// Poll while the feeder wakes up / the stream warms up.
+    func watchingStartCheck(feederId: String) async throws -> WatchingResult {
+        let data: WatchingCheckData = try await execute(
+            query: Queries.watchingStartCheck,
+            variables: ["startWatchingInput": .object(["feederId": .string(feederId)])])
+        return data.watchingStartCheck
+    }
+
+    /// Keepalive; the server drops the session after ~30s without it.
+    func watchingKeep() async throws -> WatchingSession? {
+        let data: WatchingKeepData = try await execute(query: Queries.watchingKeep)
+        return data.watchingActiveKeep
+    }
+
+    func watchingStop() async throws -> WatchingSession? {
+        let data: WatchingStopData = try await execute(query: Queries.watchingStop)
+        return data.watchingActiveStop
+    }
+
+    /// Release the session slot after stopping/failing so the next start
+    /// (here or in the phone app) is not blocked.
+    func watchingCooldown() async throws {
+        let _: WatchingCooldownData = try await execute(query: Queries.watchingCooldown)
+    }
+
     // MARK: - Transport
 
     private func execute<T: Decodable>(

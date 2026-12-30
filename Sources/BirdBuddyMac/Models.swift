@@ -253,3 +253,54 @@ struct PostcardAnalysis: Decodable {
             .compactMap { $0.species?.name }
     }
 }
+
+// MARK: - Livestream (watching session)
+
+/// A Bird Buddy "watching" (livestream) session. Shapes from
+/// barloew/birdbuddy-livestream's GraphQL documents; all optional.
+struct WatchingSession: Decodable {
+    var id: String?
+    var state: String?
+    var streamUrl: String?
+    var imageUrls: [String]?
+    var feeder: WatchingFeeder?
+
+    var streamURL: URL? {
+        guard let streamUrl, let url = URL(string: streamUrl),
+              url.scheme == "https" || url.scheme == "http" else { return nil }
+        return url
+    }
+}
+
+struct WatchingFeeder: Decodable {
+    var id: String?
+    var name: String?
+    var state: String?
+    var version: String?
+    var supportsWebRTC: Bool?
+    var supportsLivestreamSnapshot: Bool?
+    var typename: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, state, version, supportsWebRTC, supportsLivestreamSnapshot
+        case typename = "__typename"
+    }
+}
+
+/// Union result of watchingStartV2 / watchingStartCheck:
+/// WatchingActiveResult, WatchingStartInProgressResult, or
+/// WatchingFailedResult (with failedReason).
+struct WatchingResult: Decodable {
+    var typename: String?
+    var failedReason: String?
+    var watching: WatchingSession?
+
+    enum CodingKeys: String, CodingKey {
+        case failedReason, watching
+        case typename = "__typename"
+    }
+
+    var isActive: Bool { typename == "WatchingActiveResult" }
+    var isInProgress: Bool { typename == "WatchingStartInProgressResult" }
+    var isFailed: Bool { typename == "WatchingFailedResult" }
+}

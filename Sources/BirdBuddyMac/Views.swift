@@ -78,12 +78,14 @@ struct LoginView: View {
 
 enum AppSection: String, CaseIterable, Identifiable {
     case feed = "Feed"
+    case live = "Live"
     case collections = "Collections"
     case feeder = "Feeder"
     var id: String { rawValue }
     var icon: String {
         switch self {
         case .feed: return "rectangle.stack"
+        case .live: return "video.fill"
         case .collections: return "square.grid.2x2"
         case .feeder: return "antenna.radiowaves.left.and.right"
         }
@@ -99,6 +101,9 @@ struct MainView: View {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(AppSection.allCases) { section in
                     Button {
+                        if selection.value == .live && section != .live {
+                            state.live.stop()
+                        }
                         selection.value = section
                     } label: {
                         Label(section.rawValue, systemImage: section.icon)
@@ -131,6 +136,7 @@ struct MainView: View {
             Group {
                 switch selection.value ?? .feed {
                 case .feed: FeedView()
+                case .live: LiveView(live: state.live)
                 case .collections: CollectionsView()
                 case .feeder: FeederView()
                 }
@@ -142,6 +148,15 @@ struct MainView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    Button {
+                        state.setNotificationsEnabled(!state.notificationsEnabled)
+                    } label: {
+                        Image(systemName: state.notificationsEnabled
+                            ? "bell.fill" : "bell.slash")
+                    }
+                    .help(state.notificationsEnabled
+                        ? "New-visitor notifications on — click to mute"
+                        : "New-visitor notifications off — click to enable")
                     Button {
                         Task { await state.refreshAll() }
                     } label: {
@@ -318,6 +333,162 @@ struct FeedCard: View {
             MediaStrip(medias: medias, title: title)
         } else if let media = item.media {
             MediaStrip(medias: [media], title: title)
+        }
+    }
+}
+
+// MARK: - Live
+
+struct LiveView: View {
+    @EnvironmentObject var state: AppState
+    @ObservedObject var live: LiveStreamController
+    @StateObject private var selectedFeederId = ViewState<String?>(nil)
+
+    private var feeder: Feeder? {
+        if let id = selectedFeederId.value,
+           let match = state.feeders.first(where: { $0.id == id }) {
+            return match
+        }
+        return state.feeders.first
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                if state.feeders.count > 1 {
+                    Picker("Feeder", selection: Binding(
+                        get: { selectedFeederId.value ?? state.feeders.first?.id },
+                        set: { selectedFeederId.value = $0 }
+                    )) {
+                        ForEach(state.feeders) { feeder in
+                            Text(feeder.displayName).tag(feeder.id as String?)
+                        }
+                    }
+                    .frame(maxWidth: 260)
+                    .disabled(live.isActive)
+                } else if let feeder {
+                    Text(feeder.displayName).font(.headline)
+                }
+                Spacer()
+                if live.isActive {
+                    Button(role: .destructive) {
+                        live.stop()
+                    } label: {
+                        Label("Stop", systemImage: "stop.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(live.phase == .stopping)
+                } else {
+                    Button {
+                        if let feeder { live.start(feeder: feeder) }
+                    } label: {
+                        Label("Start live stream", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(feeder == nil
+                        || feeder.flatMap { LiveStreamController.nonStreamableReason(for: $0) } != nil)
+                }
+            }
+
+            videoArea
+
+            statusArea
+
+            Text("Bird Buddy allows one live session per account — close the phone app if the stream won't start. The feeder doesn't record postcards while streaming, and streaming uses battery, so it stops automatically after 5 minutes.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding()
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .navigationTitle("Live")
+        .onDisappear { live.stop() }
+    }
+
+    @ViewBuilder private var videoArea: some View {
+        ZStack {
+            Color.black
+            if let url = live.streamURL {
+                VideoPlayerView(url: url)
+            } else {
+                VStack(spacing: 12) {
+                    if live.phase == .starting || live.phase == .stopping {
+                        ProgressView()
+                            .controlSize(.large)
+                            .colorInvert()
+                    } else {
+                        Image(systemName: "video.slash")
+                            .font(.system(size: 44))
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
+                    Text(placeholderText)
+                        .foregroundStyle(.white.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                }
+            }
+            if live.phase == .streaming {
+                VStack {
+                    HStack {
+                        Label("LIVE", systemImage: "dot.radiowaves.left.and.right")
+                            .font(.caption.bold())
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(.red, in: Capsule())
+                            .foregroundStyle(.white)
+                        Spacer()
+                        if let remaining = live.secondsRemaining {
+                            Text("Auto-off in \(remaining / 60):\(String(format: "%02d", remaining % 60))")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(.black.opacity(0.65), in: Capsule())
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    Spacer()
+                }
+                .padding(12)
+            }
+        }
+        .aspectRatio(3.0 / 4.0, contentMode: .fit)
+        .frame(maxHeight: 560)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var placeholderText: String {
+        switch live.phase {
+        case .starting:
+            return live.statusText
+        case .stopping:
+            return "Stopping…"
+        case .error:
+            return "Stream not running."
+        case .idle, .streaming:
+            if state.feeders.isEmpty {
+                return "No feeder found on this account."
+            }
+            if let feeder,
+               let reason = LiveStreamController.nonStreamableReason(for: feeder) {
+                return reason
+            }
+            return "Press Start live stream to watch your feeder live."
+        }
+    }
+
+    @ViewBuilder private var statusArea: some View {
+        switch live.phase {
+        case .error(let message):
+            Label(message, systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.red)
+        case .streaming:
+            Label("Live\(live.feederName.map { " — \($0)" } ?? "")",
+                  systemImage: "dot.radiowaves.left.and.right")
+                .foregroundStyle(.green)
+        case .starting, .stopping:
+            Text(live.statusText).foregroundStyle(.secondary)
+        case .idle:
+            Text(live.statusText).foregroundStyle(.secondary)
         }
     }
 }
