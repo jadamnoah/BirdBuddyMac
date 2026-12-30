@@ -96,12 +96,25 @@ struct MainView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(AppSection.allCases, selection: $selection.value) { section in
-                Label(section.rawValue, systemImage: section.icon)
-                    .tag(section as AppSection?)
-            }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 210)
-            .safeAreaInset(edge: .bottom) {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(AppSection.allCases) { section in
+                    Button {
+                        selection.value = section
+                    } label: {
+                        Label(section.rawValue, systemImage: section.icon)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(
+                                selection.value == section
+                                    ? Color.accentColor.opacity(0.18)
+                                    : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 8))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
                 VStack(alignment: .leading, spacing: 2) {
                     if let name = state.user?.name {
                         Text(name).font(.callout.bold())
@@ -110,9 +123,10 @@ struct MainView: View {
                         Text(email).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
+                .padding(.horizontal, 10)
             }
+            .padding(10)
+            .navigationSplitViewColumnWidth(min: 180, ideal: 210)
         } detail: {
             Group {
                 switch selection.value ?? .feed {
@@ -401,7 +415,7 @@ struct CollectionDetailView: View {
                 ProgressView().padding(.top, 60)
             } else if let medias = state.collectionMedia[collection.id] {
                 LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(medias) { entry in
+                    ForEach(medias.sorted { ($0.media?.isVideo ?? false) && !($1.media?.isVideo ?? false) }) { entry in
                         if let media = entry.media {
                             MediaThumbnail(media: media, size: 150) {
                                 selected.value = media

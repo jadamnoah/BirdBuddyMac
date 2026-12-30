@@ -56,6 +56,8 @@ package also builds for Intel Macs).
 - **Feeder** — name, state, battery %/charging, food level, Wi-Fi signal,
   temperature, audio setting, power profile, firmware.
 - Click any photo to enlarge it; videos play in-app.
+- **Menu bar icon** — feeder battery/food, latest visitor, and new
+  postcard count at a glance, with Open/Refresh/Quit.
 - Refresh with the toolbar button or ⌘R; auto-refreshes every 5 minutes.
   The toolbar shows when data was last updated.
 

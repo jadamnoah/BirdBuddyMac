@@ -21,10 +21,16 @@ struct MediaThumbnail: View {
                 .frame(width: size, height: size)
                 .clipped()
                 if media.isVideo {
-                    Image(systemName: "play.circle.fill")
-                        .font(.title)
-                        .foregroundStyle(.white)
-                        .shadow(radius: 3)
+                    VStack {
+                        Spacer()
+                        Label("Video", systemImage: "play.fill")
+                            .font(.caption.bold())
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(.black.opacity(0.65), in: Capsule())
+                            .foregroundStyle(.white)
+                            .padding(.bottom, 6)
+                    }
                 }
             }
             .frame(width: size, height: size)
@@ -94,7 +100,7 @@ struct MediaStrip: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(medias) { media in
+                ForEach(medias.sorted { $0.isVideo && !$1.isVideo }) { media in
                     MediaThumbnail(media: media) { selected.value = media }
                 }
             }
