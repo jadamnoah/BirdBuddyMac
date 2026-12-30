@@ -1,0 +1,4 @@
+.build/
+BirdBuddyMac.app/
+*.zip
+.DS_Store
