@@ -1,3 +1,5 @@
+import AppKit
+import AVFoundation
 import AVKit
 import SwiftUI
 
@@ -41,18 +43,34 @@ struct MediaThumbnail: View {
     }
 }
 
+/// AppKit video player. SwiftUI's VideoPlayer crashed opening Bird Buddy
+/// clips, so playback goes through AVPlayerView instead.
+struct VideoPlayerView: NSViewRepresentable {
+    var url: URL
+
+    func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.controlsStyle = .inline
+        view.videoGravity = .resizeAspect
+        let player = AVPlayer(url: url)
+        view.player = player
+        player.play()
+        return view
+    }
+
+    func updateNSView(_ nsView: AVPlayerView, context: Context) {}
+
+    static func dismantleNSView(_ nsView: AVPlayerView, coordinator: ()) {
+        nsView.player?.pause()
+        nsView.player = nil
+    }
+}
+
 /// Full-size photo / video viewer, presented as a sheet.
 struct MediaViewer: View {
     var media: MediaItem
     var title: String
     @Environment(\.dismiss) private var dismiss
-    private let player: AVPlayer?
-
-    init(media: MediaItem, title: String) {
-        self.media = media
-        self.title = title
-        self.player = (media.isVideo ? media.content : nil).map { AVPlayer(url: $0) }
-    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -63,6 +81,9 @@ struct MediaViewer: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
+                if let url = media.videoURL ?? media.content {
+                    Button("Open Externally") { NSWorkspace.shared.open(url) }
+                }
                 Button("Done") { dismiss() }
                     .keyboardShortcut(.cancelAction)
             }
@@ -70,10 +91,16 @@ struct MediaViewer: View {
             Divider()
             Group {
                 if media.isVideo {
-                    if let player {
-                        VideoPlayer(player: player)
+                    if let url = media.videoURL {
+                        VideoPlayerView(url: url)
                     } else {
-                        ProgressView()
+                        VStack(spacing: 10) {
+                            Image(systemName: "video.slash")
+                                .font(.largeTitle)
+                                .foregroundStyle(.secondary)
+                            Text("This video has no playable URL yet — try Refresh.")
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 } else {
                     AsyncImage(url: media.content) { image in
@@ -87,8 +114,6 @@ struct MediaViewer: View {
             .background(Color.black.opacity(0.9))
         }
         .frame(minWidth: 720, minHeight: 560)
-        .onAppear { player?.play() }
-        .onDisappear { player?.pause() }
     }
 }
 

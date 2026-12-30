@@ -115,6 +115,14 @@ struct MediaItem: Decodable, Identifiable {
     var isVideo: Bool { typename == "MediaVideo" }
     var thumbnail: URL? { thumbnailUrl.flatMap(URL.init(string:)) }
     var content: URL? { (contentUrl ?? thumbnailUrl).flatMap(URL.init(string:)) }
+    /// Videos must use the real content URL; feeding AVPlayer a thumbnail
+    /// image URL (the `content` fallback) can crash playback.
+    var videoURL: URL? {
+        guard isVideo, let contentUrl,
+              let url = URL(string: contentUrl),
+              url.scheme == "https" || url.scheme == "http" else { return nil }
+        return url
+    }
     var createdDate: Date? { BBDate.parse(createdAt) }
 
     enum CodingKeys: String, CodingKey {
